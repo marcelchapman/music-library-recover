@@ -42,4 +42,6 @@ exFAT, FAT32 and NTFS recovery remain unverified. Comparison matches names by ex
 
 ## Linux Qt glyph fallback
 
-During offscreen testing with Qt 6.10.1, measuring CJK text crashed in the default font-cache environment. A standalone Qt font-metrics call reproduced the crash. Running with a fresh temporary `XDG_CACHE_HOME` and the system font configuration allowed the CJK tests to pass. The observed behavior is consistent with an upstream Qt fontconfig fallback defect. [Upstream Qt fix](https://github.com/qt/qtbase/commit/80ddc8dee6a05cd619085e29fc21ff92c4b877a8)
+On Zorin OS 18.1 with the normal system font configuration and cache, Chinese text caused a segmentation fault in both the visible Wayland app and a standalone font-metrics probe using PySide6 and Qt 6.10.1. Qt's Fontconfig fallback path called a charset lookup without checking whether the matched font pattern supplied charset metadata. Qt 6.11.3 includes the upstream guard for this case. [Upstream Qt fix](https://github.com/qt/qtbase/commit/80ddc8dee6a05cd619085e29fc21ff92c4b877a8)
+
+The desktop prototype pins `PySide6-Essentials==6.11.3`. With this version and the normal font cache, the visible Wayland app rendered Latin, accented, Chinese, Japanese, and Korean folder names and recovered all five fictional folders. Each recovered file matched its source byte for byte and by SHA-256. The release was verified on Linux. macOS and Windows remain unverified with this version.
