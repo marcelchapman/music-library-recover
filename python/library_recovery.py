@@ -10,6 +10,7 @@ import sys
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from enum import Enum
+from functools import lru_cache
 from hashlib import sha256
 from pathlib import Path
 from tempfile import mkdtemp
@@ -154,11 +155,17 @@ def _linux_mounts() -> tuple[Mount, ...]:
         return ()
     # Bind mounts can have the same st_dev as their parent.
     try:
-        lines = Path("/proc/self/mountinfo").read_bytes().splitlines()
+        snapshot = Path("/proc/self/mountinfo").read_bytes()
     except OSError as error:
         raise RecoveryError("Couldn’t check Linux mount boundaries.") from error
+    return _parse_mountinfo(snapshot)
+
+
+@lru_cache(maxsize=1)
+def _parse_mountinfo(snapshot: bytes) -> tuple[Mount, ...]:
+    # Read the live table at every check. Reuse parsing only for identical bytes.
     mounts = []
-    for line in lines:
+    for line in snapshot.splitlines():
         _, _, device, root, point, *_ = line.split()
         mounts.append(Mount(_decode_mount_path(point), _decode_mount_path(root), device))
     return tuple(mounts)

@@ -217,6 +217,22 @@ class LibraryRecoveryTests(unittest.TestCase):
         with patch.object(Path, "read_bytes", return_value=sample):
             self.assertEqual(recovery._linux_mount_points(), {Path("/media/Space and\\slash")})
 
+    @unittest.skipUnless(sys.platform.startswith("linux"), "Linux mount topology")
+    def test_mountinfo_reuses_parsing_but_reads_and_rechecks_live_topology(self):
+        first = b"52 37 8:1 /library /media/first rw - ext4 /dev/sda1 rw\n"
+        second = first.replace(b"/media/first", b"/media/second")
+        recovery._parse_mountinfo.cache_clear()
+        self.addCleanup(recovery._parse_mountinfo.cache_clear)
+        with (patch.object(Path, "read_bytes", side_effect=[first, first, second, OSError]) as read,
+              patch.object(recovery, "_decode_mount_path", wraps=recovery._decode_mount_path) as decode):
+            self.assertEqual(recovery._linux_mount_points(), {Path("/media/first")})
+            self.assertEqual(recovery._linux_mount_points(), {Path("/media/first")})
+            self.assertEqual(recovery._linux_mount_points(), {Path("/media/second")})
+            with self.assertRaisesRegex(RecoveryError, "check Linux mount boundaries"):
+                recovery._linux_mount_points()
+        self.assertEqual(read.call_count, 4)
+        self.assertEqual(decode.call_count, 4)
+
     @unittest.skipUnless(sys.platform.startswith("linux"), "Linux bind mount aliases")
     def test_destination_alias_of_library_descendant_is_rejected(self):
         device = b"8:1"
